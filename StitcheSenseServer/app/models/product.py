@@ -52,6 +52,13 @@ class ProductImage(BaseModel):
     alt_text: Optional[str] = None
     is_primary: bool = False
 
+class ARModel(BaseModel):
+    url: str  # URL to the 3D model file
+    model_type: str = "glb"  # Default to glb format
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    file_size: Optional[int] = None  # Size in bytes
+    filename: Optional[str] = None
+
 class ProductBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     description: str = Field(..., min_length=1, max_length=2000)
@@ -65,6 +72,8 @@ class ProductBase(BaseModel):
     fabric: Optional[str] = None
     color: Optional[str] = None
     care_instructions: Optional[str] = None
+    has_ar_fitting: bool = False
+    ar_model: Optional[ARModel] = None
 
 class ProductCreate(ProductBase):
     pass

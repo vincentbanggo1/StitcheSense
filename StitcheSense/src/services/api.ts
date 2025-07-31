@@ -77,6 +77,8 @@ export interface ProductCreateAdmin {
   is_active?: boolean;
   care_instructions?: string;
   images?: ProductImage[];
+  has_ar_fitting?: boolean;
+  ar_model_url?: string;
 }
 
 export interface ProductUpdateAdmin {
@@ -92,6 +94,8 @@ export interface ProductUpdateAdmin {
   is_active?: boolean;
   care_instructions?: string;
   images?: ProductImage[];
+  has_ar_fitting?: boolean;
+  ar_model_url?: string;
 }
 
 export interface UserCreate {
@@ -127,6 +131,13 @@ export interface Product {
   fabric: string;
   color: string;
   care_instructions?: string;
+  has_ar_fitting?: boolean;
+  ar_model?: {
+    url: string;
+    model_type: string;
+    created_at: string;
+    filename?: string;
+  };
   created_at: string;
   updated_at: string;
 }
@@ -282,6 +293,25 @@ class ApiService {
     formData.append('file', file);
     
     const response = await api.post('/admin/upload-image', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  }
+
+  async uploadArModel(file: File): Promise<{
+    message: string;
+    filename: string;
+    original_filename: string;
+    url: string;
+    model_type: string;
+    size: number;
+  }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const response = await api.post('/admin/upload-ar-model', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },

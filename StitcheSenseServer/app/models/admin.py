@@ -25,6 +25,8 @@ class ProductCreateAdmin(BaseModel):
     is_active: bool = Field(default=True)
     care_instructions: Optional[str] = None
     images: Optional[List[ProductImage]] = []
+    has_ar_fitting: bool = Field(default=False)
+    ar_model_url: Optional[str] = None
 
 class ProductUpdateAdmin(BaseModel):
     name: Optional[str] = None
@@ -39,6 +41,8 @@ class ProductUpdateAdmin(BaseModel):
     is_active: Optional[bool] = None
     care_instructions: Optional[str] = None
     images: Optional[List[ProductImage]] = None
+    has_ar_fitting: Optional[bool] = None
+    ar_model_url: Optional[str] = None
 
 class UserUpdateAdmin(BaseModel):
     first_name: Optional[str] = None

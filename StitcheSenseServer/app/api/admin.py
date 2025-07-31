@@ -3,6 +3,7 @@ from fastapi.responses import FileResponse
 from typing import List, Dict, Any, Optional
 import os
 import uuid
+from datetime import datetime
 from pathlib import Path
 from app.models.admin import (
     AdminDashboardData, 
@@ -266,6 +267,73 @@ async def upload_product_image(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to upload file: {str(e)}"
+        )
+
+@router.post("/upload-ar-model")
+async def upload_ar_model(
+    file: UploadFile = File(...),
+    admin_user: Dict[str, Any] = Depends(get_admin_user)
+):
+    """Upload AR 3D model file and return model URL (admin only)"""
+    import os
+    import shutil
+    
+    try:
+        # Validate file type
+        allowed_extensions = {'.glb', '.gltf', '.obj', '.fbx'}
+        file_extension = Path(file.filename).suffix.lower()
+        
+        if file_extension not in allowed_extensions:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"File type {file_extension} not allowed. Allowed types: {', '.join(allowed_extensions)}"
+            )
+        
+        # Validate file size (max 20MB)
+        file_size_limit = 20 * 1024 * 1024  # 20MB
+        
+        # Create upload directory if it doesn't exist
+        upload_dir = Path("uploads/ar_models")
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Generate unique filename
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        unique_filename = f"{timestamp}_{uuid.uuid4().hex}{file_extension}"
+        file_path = upload_dir / unique_filename
+        
+        # Save the file
+        with file_path.open("wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+            
+        # Get file size
+        file_size = file_path.stat().st_size
+        if file_size > file_size_limit:
+            # Remove file if it's too large
+            file_path.unlink()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"File too large. Maximum size is {file_size_limit // (1024 * 1024)}MB"
+            )
+        
+        # Get the server URL (would need proper configuration in production)
+        server_url = "http://localhost:8000"  # This should be configurable
+        model_url = f"{server_url}/uploads/ar_models/{unique_filename}"
+        
+        return {
+            "message": "AR model uploaded successfully",
+            "filename": unique_filename,
+            "original_filename": file.filename,
+            "url": model_url,
+            "model_type": file_extension.replace('.', ''),
+            "size": file_size
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to upload AR model: {str(e)}"
         )
 
 @router.delete("/images/{filename}")

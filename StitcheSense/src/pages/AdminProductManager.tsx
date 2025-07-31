@@ -3,6 +3,18 @@ import { useAuth } from '../hooks/useAuth';
 import { Navigate } from 'react-router';
 import { apiService, type Product, type ProductCreateAdmin, type ProductUpdateAdmin, type ProductImage } from '../services/api';
 
+// Extend the Product interface to include AR fitting properties
+interface ExtendedProduct extends Product {
+  has_ar_fitting?: boolean;
+  ar_model_url?: string;
+}
+
+// Extended product data for form submission
+interface ExtendedProductData extends ProductCreateAdmin {
+  has_ar_fitting?: boolean;
+  ar_model_url?: string | null;
+}
+
 interface ProductFormData {
   name: string;
   description: string;
@@ -16,6 +28,8 @@ interface ProductFormData {
   is_active: boolean;
   care_instructions: string;
   images: File[];
+  ar_model: File | null;
+  has_ar_fitting: boolean;
 }
 
 const emptyForm: ProductFormData = {
@@ -31,18 +45,20 @@ const emptyForm: ProductFormData = {
   is_active: true,
   care_instructions: '',
   images: [],
+  ar_model: null,
+  has_ar_fitting: false,
 };
 
 const AdminProductManager: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<ExtendedProduct[]>([]);
+  const [filteredProducts, setFilteredProducts] = useState<ExtendedProduct[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   
   // Form states
   const [showForm, setShowForm] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingProduct, setEditingProduct] = useState<ExtendedProduct | null>(null);
   const [formData, setFormData] = useState<ProductFormData>(emptyForm);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -66,7 +82,7 @@ const AdminProductManager: React.FC = () => {
         category: filters.category || undefined,
         is_active: filters.status ? filters.status === 'active' : undefined,
       });
-      setProducts(data);
+      setProducts(data as ExtendedProduct[]);
     } catch (error) {
       console.error('Error fetching products:', error);
     } finally {
@@ -114,7 +130,7 @@ const AdminProductManager: React.FC = () => {
     setShowForm(true);
   };
 
-  const handleEditProduct = (product: Product) => {
+  const handleEditProduct = (product: ExtendedProduct) => {
     setEditingProduct(product);
     setFormData({
       name: product.name,
@@ -129,6 +145,8 @@ const AdminProductManager: React.FC = () => {
       is_active: product.is_active,
       care_instructions: product.care_instructions || '',
       images: [], // Reset images for editing
+      ar_model: null, // Reset AR model for editing
+      has_ar_fitting: product.has_ar_fitting || false,
     });
     setFormErrors({});
     setShowForm(true);
@@ -151,6 +169,11 @@ const AdminProductManager: React.FC = () => {
   // Helper function to create data URL from Base64 image data
   const getImageDataUrl = (image: ProductImage): string => {
     return `data:${image.content_type};base64,${image.data}`;
+  };
+
+  // Helper function to get file extension
+  const getFileExtension = (filename: string): string => {
+    return filename.split('.').pop()?.toLowerCase() || '';
   };
 
   const validateForm = (): boolean => {
@@ -179,6 +202,21 @@ const AdminProductManager: React.FC = () => {
     return Object.keys(errors).length === 0;
   };
 
+  // Mock function for uploading AR models (to be replaced with actual API call)
+  const uploadArModel = async (file: File) => {
+    try {
+      // Use the actual API service to upload the AR model
+      const result = await apiService.uploadArModel(file);
+      return {
+        url: result.url,
+        id: result.filename
+      };
+    } catch (error) {
+      console.error('Error uploading AR model:', error);
+      throw error;
+    }
+  };
+
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -200,8 +238,25 @@ const AdminProductManager: React.FC = () => {
           alt_text: `${formData.name} - Image ${index + 1}`
         }));
       }
+      
+      // Upload AR model if provided
+      let arModelData = null;
+      if (formData.ar_model) {
+        try {
+          // Show loading state and notify user
+          setSubmitting(true);
+          // Use our API service to upload the AR model
+          const arModelResult = await uploadArModel(formData.ar_model);
+          arModelData = arModelResult.url;
+        } catch (error) {
+          console.error('Error uploading AR model:', error);
+          alert('Warning: Failed to upload 3D model. Product will be saved without AR model.');
+          // Continue with product creation even if AR model upload fails
+        }
+      }
 
-      const productData: ProductCreateAdmin | ProductUpdateAdmin = {
+      // Create a base product data object
+      const baseProductData: ProductCreateAdmin | ProductUpdateAdmin = {
         name: formData.name,
         description: formData.description,
         category: formData.category,
@@ -214,6 +269,13 @@ const AdminProductManager: React.FC = () => {
         is_active: formData.is_active,
         care_instructions: formData.care_instructions || undefined,
         images: imageData,
+      };
+
+      // Add custom properties for our application (the API might ignore them if not supported)
+      const productData = {
+        ...baseProductData,
+        has_ar_fitting: formData.has_ar_fitting,
+        ar_model_url: arModelData || undefined, // Use undefined instead of null for TypeScript compatibility
       };
 
       if (editingProduct) {
@@ -470,6 +532,18 @@ const AdminProductManager: React.FC = () => {
                         </div>
                       )}
 
+                      {/* AR Badge */}
+                      {(product as ExtendedProduct).has_ar_fitting && (
+                        <div className="absolute top-2 right-2" style={{ right: product.is_featured ? '85px' : '2px' }}>
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                            <svg className="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            AR Fitting
+                          </span>
+                        </div>
+                      )}
+
                       {/* Status Badge */}
                       <div className="absolute bottom-2 right-2">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -530,7 +604,7 @@ const AdminProductManager: React.FC = () => {
         )}
 
         {/* Quick Stats */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-5 gap-6">
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center">
               <div className="flex-shrink-0">
@@ -578,6 +652,24 @@ const AdminProductManager: React.FC = () => {
                 <div className="text-sm font-medium text-gray-500">Featured</div>
                 <div className="text-2xl font-semibold text-gray-900">
                   {products.filter(p => p.is_featured).length}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-8 h-8 bg-purple-100 rounded-md flex items-center justify-center">
+                  <svg className="w-5 h-5 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                </div>
+              </div>
+              <div className="ml-4">
+                <div className="text-sm font-medium text-gray-500">AR Ready</div>
+                <div className="text-2xl font-semibold text-gray-900">
+                  {products.filter(p => (p as ExtendedProduct).has_ar_fitting).length}
                 </div>
               </div>
             </div>
@@ -801,6 +893,84 @@ const AdminProductManager: React.FC = () => {
                     )}
                     
                     {formErrors.images && <p className="text-red-500 text-sm mt-1">{formErrors.images}</p>}
+                  </div>
+
+                  {/* 3D Model Upload for AR Fitting */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">3D Model for AR Fitting</label>
+                    <div className="border-2 border-dashed rounded-lg p-6 text-center border-gray-300">
+                      <input
+                        type="file"
+                        accept=".glb,.gltf,.obj,.fbx"
+                        onChange={async (e) => {
+                          if (e.target.files?.[0]) {
+                            const file = e.target.files[0];
+                            const fileType = getFileExtension(file.name);
+                            
+                            // Validate file type
+                            if (!['glb', 'gltf', 'obj', 'fbx'].includes(fileType)) {
+                              alert('Please upload a valid 3D model file (GLB, GLTF, OBJ, or FBX)');
+                              return;
+                            }
+                            
+                            setFormData({ 
+                              ...formData, 
+                              ar_model: file,
+                              has_ar_fitting: true
+                            });
+                          }
+                        }}
+                        className="hidden"
+                        id="ar-model-upload"
+                      />
+                      <label htmlFor="ar-model-upload" className="cursor-pointer">
+                        <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        <div className="mt-2">
+                          <p className="text-sm text-gray-600">Upload 3D model for AR fitting</p>
+                          <p className="text-xs text-gray-500">GLB, GLTF, OBJ, or FBX files</p>
+                        </div>
+                      </label>
+                    </div>
+                    
+                    {formData.ar_model && (
+                      <div className="mt-3">
+                        <p className="text-sm font-medium text-gray-700 mb-2">
+                          Selected 3D Model:
+                        </p>
+                        <div className="flex items-center px-3 py-2 bg-gray-100 rounded-lg">
+                          <svg className="h-6 w-6 text-gray-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                          </svg>
+                          <span className="text-sm text-gray-700 truncate flex-1">{formData.ar_model.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setFormData({ ...formData, ar_model: null })}
+                            className="ml-2 text-red-500 hover:text-red-700"
+                          >
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-2">
+                      <label className="flex items-center">
+                        <input
+                          type="checkbox"
+                          checked={formData.has_ar_fitting}
+                          onChange={(e) => setFormData({ ...formData, has_ar_fitting: e.target.checked })}
+                          className="rounded border-gray-300 text-pink-600 focus:ring-pink-500"
+                        />
+                        <span className="ml-2 text-sm text-gray-700">Enable AR Fitting for this product</span>
+                      </label>
+                      <p className="text-xs text-gray-500 mt-1">
+                        This will allow customers to try on this gown using AR technology
+                      </p>
+                    </div>
                   </div>
 
                   <div>

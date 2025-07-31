@@ -38,8 +38,15 @@ static_dir = Path("static")
 static_dir.mkdir(exist_ok=True)
 (static_dir / "images" / "products").mkdir(parents=True, exist_ok=True)
 
+# Create uploads directory for AR models
+uploads_dir = Path("uploads")
+uploads_dir.mkdir(exist_ok=True)
+(uploads_dir / "ar_models").mkdir(parents=True, exist_ok=True)
+
 # Mount static files
 app.mount("/api/static", StaticFiles(directory="static"), name="static")
+# Mount uploads directory for AR models
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 # Include routers
 app.include_router(auth.router, prefix="/api/auth", tags=["authentication"])

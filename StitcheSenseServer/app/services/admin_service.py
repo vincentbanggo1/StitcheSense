@@ -1,6 +1,7 @@
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta
 from bson import ObjectId
+from pathlib import Path
 from app.models.admin import AdminStats, AdminDashboardData, ProductCreateAdmin, ProductUpdateAdmin, UserUpdateAdmin
 from app.models.user import UserInDB, UserResponse
 from app.models.product import ProductInDB, Product
@@ -112,6 +113,21 @@ class AdminService:
         """Create product as admin"""
         db = await get_database()
         
+        # Import the ARModel class
+        from app.models.product import ARModel
+        
+        # Check if AR model data is provided
+        ar_model = None
+        if product_data.has_ar_fitting and product_data.ar_model_url:
+            file_extension = Path(product_data.ar_model_url).suffix.lower()
+            model_type = file_extension.replace('.', '') if file_extension else "glb"
+            
+            ar_model = ARModel(
+                url=product_data.ar_model_url,
+                model_type=model_type,
+                filename=Path(product_data.ar_model_url).name
+            )
+        
         # Convert to ProductInDB
         product = ProductInDB(
             name=product_data.name,
@@ -125,7 +141,9 @@ class AdminService:
             stock_quantity=product_data.stock_quantity,
             is_featured=product_data.is_featured,
             is_active=product_data.is_active,
-            care_instructions=product_data.care_instructions
+            care_instructions=product_data.care_instructions,
+            has_ar_fitting=product_data.has_ar_fitting,
+            ar_model=ar_model
         )
         
         result = await db.products.insert_one(product.model_dump(by_alias=True, exclude={"id"}))
@@ -161,6 +179,27 @@ class AdminService:
             update_data["is_active"] = product_data.is_active
         if product_data.care_instructions is not None:
             update_data["care_instructions"] = product_data.care_instructions
+        if product_data.has_ar_fitting is not None:
+            update_data["has_ar_fitting"] = product_data.has_ar_fitting
+            
+        # Handle AR model update
+        if product_data.ar_model_url is not None:
+            # Import the ARModel class
+            from app.models.product import ARModel
+            
+            file_extension = Path(product_data.ar_model_url).suffix.lower()
+            model_type = file_extension.replace('.', '') if file_extension else "glb"
+            
+            update_data["ar_model"] = {
+                "url": product_data.ar_model_url,
+                "model_type": model_type,
+                "created_at": datetime.utcnow(),
+                "filename": Path(product_data.ar_model_url).name
+            }
+            
+        # If AR fitting is disabled, remove the AR model
+        elif product_data.has_ar_fitting is False:
+            update_data["ar_model"] = None
         
         if not update_data:
             return None
