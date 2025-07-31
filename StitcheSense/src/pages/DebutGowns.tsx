@@ -1,4 +1,8 @@
 import Navigation from "../components/Navigation";
+import { useProducts } from "../hooks/useProducts";
+import type { Product, ProductImage } from "../services/api";
+import ARGownTryOn from "../components/ARComponents/ARGownTryOn";
+import { useState } from "react";
 // Import debut gown images
 import debutGown1 from "../assets/Gown-imgs/Debut-Gowns/image1.png";
 import debutGown2 from "../assets/Gown-imgs/Debut-Gowns/image2.png";
@@ -8,14 +12,69 @@ import debutGown5 from "../assets/Gown-imgs/Debut-Gowns/image5.png";
 import debutGown6 from "../assets/Gown-imgs/Debut-Gowns/image6.png";
 
 function DebutGowns() {
-  const debutGowns = [
-    { id: 1, name: "Princess Dreams", description: "Perfect for your 18th birthday celebration with elegant details", image: debutGown1 },
-    { id: 2, name: "Fairy Tale", description: "Magical ball gown that makes you feel like royalty", image: debutGown2 },
-    { id: 3, name: "Graceful Elegance", description: "Sophisticated design with delicate embellishments", image: debutGown3 },
-    { id: 4, name: "Royal Beauty", description: "Stunning silhouette with intricate beadwork", image: debutGown4 },
-    { id: 5, name: "Enchanted Evening", description: "Dreamy gown perfect for your special debut night", image: debutGown5 },
-    { id: 6, name: "Timeless Grace", description: "Classic design with modern touches", image: debutGown6 },
-  ];
+  const { getProductsByCategory, loading, error } = useProducts();
+  const [selectedGownForTryOn, setSelectedGownForTryOn] = useState<Product | null>(null);
+  
+  // Get debut gowns from API
+  const debutGowns = getProductsByCategory("debut");
+  
+  // Fallback images array for products without images
+  const fallbackImages = [debutGown1, debutGown2, debutGown3, debutGown4, debutGown5, debutGown6];
+  
+  // Helper function to convert Base64 to data URL
+  const getImageDataUrl = (image: ProductImage): string => {
+    // Check if data already includes data URL prefix
+    if (image.data.startsWith('data:')) {
+      return image.data;
+    }
+    return `data:${image.content_type};base64,${image.data}`;
+  };
+  
+  // Function to get image URL or fallback
+  const getImageUrl = (product: Product, index: number) => {
+    if (product.images && product.images.length > 0) {
+      // Use the primary image or first available image from backend
+      const primaryImage = product.images.find(img => img.is_primary);
+      const imageToUse = primaryImage || product.images[0];
+      try {
+        const imageUrl = getImageDataUrl(imageToUse);
+        if (imageUrl && imageUrl.length > 50) { // Basic validation that we have actual image data
+          return imageUrl;
+        }
+      } catch (error) {
+        console.error('Error processing image:', error);
+      }
+    }
+    return fallbackImages[index % fallbackImages.length];
+  };
+
+  if (loading) {
+    return (
+      <div className="debut-gowns-page min-h-screen bg-white font-['Tinos']">
+        <Navigation />
+        <div className="flex justify-center items-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-pink-500 mx-auto mb-4"></div>
+            <p className="text-xl text-gray-600">Loading debut gowns...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="debut-gowns-page min-h-screen bg-white font-['Tinos']">
+        <Navigation />
+        <div className="max-w-7xl mx-auto px-8 py-16">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-red-600 mb-4">Error Loading Gowns</h2>
+            <p className="text-gray-600">{error}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="debut-gowns-page min-h-screen bg-white font-['Tinos']">
@@ -40,13 +99,20 @@ function DebutGowns() {
           </nav>
         </div>
 
-        {/* Gowns Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
-          {debutGowns.map((gown) => (
-            <div key={gown.id} className="group bg-white rounded-xl shadow-lg overflow-hidden transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+        {debutGowns.length === 0 ? (
+          <div className="text-center py-16">
+            <h3 className="text-xl font-semibold text-gray-600 mb-4">No Debut Gowns Available</h3>
+            <p className="text-gray-500">Please check back later for new arrivals.</p>
+          </div>
+        ) : (
+          <>
+            {/* Gowns Grid */}
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
+          {debutGowns.map((gown, index) => (
+            <div key={gown._id} className="group bg-white rounded-xl shadow-lg overflow-hidden transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
               <div className="relative h-96 overflow-hidden">
                 <img 
-                  src={gown.image} 
+                  src={getImageUrl(gown, index)} 
                   alt={gown.name}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                 />
@@ -57,10 +123,27 @@ function DebutGowns() {
                 </div>
               </div>
               <div className="p-6">
-                <h3 className="text-xl font-bold mb-3 text-gray-800">{gown.name}</h3>
+                <h3 className="text-xl font-bold mb-2 text-gray-800">{gown.name}</h3>
                 <p className="text-gray-600 mb-4 leading-relaxed">{gown.description}</p>
+                <div className="mb-4">
+                  <span className="text-2xl font-bold text-pink-600">${gown.price}</span>
+                  <span className="text-sm text-gray-500 ml-2">• {gown.fabric}</span>
+                </div>
+                <div className="mb-4">
+                  <span className="text-sm text-gray-600">Available Sizes: </span>
+                  <div className="flex gap-1 mt-1">
+                    {gown.available_sizes.map((size) => (
+                      <span key={size} className="text-xs bg-gray-100 px-2 py-1 rounded">
+                        {size}
+                      </span>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex justify-between items-center">
-                  <button className="bg-gradient-to-r from-pink-500 to-pink-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:from-pink-600 hover:to-pink-700 hover:shadow-md">
+                  <button 
+                    onClick={() => setSelectedGownForTryOn(gown)}
+                    className="bg-gradient-to-r from-pink-500 to-pink-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:from-pink-600 hover:to-pink-700 hover:shadow-md"
+                  >
                     Try On
                   </button>
                   <button className="border border-pink-500 text-pink-500 px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-pink-500 hover:text-white">
@@ -87,7 +170,17 @@ function DebutGowns() {
             </button>
           </div>
         </div>
+        </>
+        )}
       </div>
+
+      {/* AR Try-On Modal */}
+      {selectedGownForTryOn && (
+        <ARGownTryOn 
+          gown={selectedGownForTryOn} 
+          onClose={() => setSelectedGownForTryOn(null)} 
+        />
+      )}
     </div>
   )
 }

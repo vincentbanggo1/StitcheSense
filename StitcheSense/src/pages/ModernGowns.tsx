@@ -1,4 +1,8 @@
 import Navigation from "../components/Navigation";
+import { useProducts } from "../hooks/useProducts";
+import type { Product } from "../services/api";
+import ARGownTryOn from "../components/ARComponents/ARGownTryOn";
+import { useState } from "react";
 // Import modern gown images
 import modernGown1 from "../assets/Gown-imgs/Modern-Gowns/image1.png";
 import modernGown2 from "../assets/Gown-imgs/Modern-Gowns/image2.png";
@@ -8,14 +12,59 @@ import modernGown5 from "../assets/Gown-imgs/Modern-Gowns/image5.png";
 import modernGown6 from "../assets/Gown-imgs/Modern-Gowns/image6.png";
 
 function ModernGowns() {
-  const modernGowns = [
-    { id: 1, name: "Contemporary Chic", description: "Sleek modern design for today's fashion-forward woman", image: modernGown1 },
-    { id: 2, name: "Minimalist Beauty", description: "Clean lines and sophisticated simplicity", image: modernGown2 },
-    { id: 3, name: "Urban Elegance", description: "Perfect blend of comfort and style", image: modernGown3 },
-    { id: 4, name: "Designer Statement", description: "Bold contemporary design that makes an impression", image: modernGown4 },
-    { id: 5, name: "Artistic Expression", description: "Unique modern silhouette with artistic flair", image: modernGown5 },
-    { id: 6, name: "Future Classic", description: "Modern design destined to become timeless", image: modernGown6 },
-  ];
+  const { getProductsByCategory, loading, error } = useProducts();
+  const [selectedGownForTryOn, setSelectedGownForTryOn] = useState<Product | null>(null);
+  
+  // Get modern gowns from API
+  const modernGowns = getProductsByCategory("modern");
+  
+  // Fallback images array
+  const fallbackImages = [modernGown1, modernGown2, modernGown3, modernGown4, modernGown5, modernGown6];
+  
+  // Function to get image URL or fallback
+  const getImageUrl = (gown: Product, index: number) => {
+    if (gown.images && gown.images.length > 0) {
+      const primaryImage = gown.images.find(img => img.is_primary);
+      const imageToUse = primaryImage || gown.images[0];
+      try {
+        const imageUrl = imageToUse.data.startsWith('data:') ? imageToUse.data : `data:${imageToUse.content_type};base64,${imageToUse.data}`;
+        if (imageUrl && imageUrl.length > 50) {
+          return imageUrl;
+        }
+      } catch (error) {
+        console.error('Error processing image:', error);
+      }
+    }
+    return fallbackImages[index % fallbackImages.length];
+  };
+
+  if (loading) {
+    return (
+      <div className="modern-gowns-page min-h-screen bg-white font-['Tinos']">
+        <Navigation />
+        <div className="flex justify-center items-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-teal-500 mx-auto mb-4"></div>
+            <p className="text-xl text-gray-600">Loading modern gowns...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="modern-gowns-page min-h-screen bg-white font-['Tinos']">
+        <Navigation />
+        <div className="max-w-7xl mx-auto px-8 py-16">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-red-600 mb-4">Error Loading Gowns</h2>
+            <p className="text-gray-600">{error}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="modern-gowns-page min-h-screen bg-white font-['Tinos']">
@@ -40,13 +89,20 @@ function ModernGowns() {
           </nav>
         </div>
 
-        {/* Gowns Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
-          {modernGowns.map((gown) => (
-            <div key={gown.id} className="group bg-white rounded-xl shadow-lg overflow-hidden transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+        {modernGowns.length === 0 ? (
+          <div className="text-center py-16">
+            <h3 className="text-xl font-semibold text-gray-600 mb-4">No Modern Gowns Available</h3>
+            <p className="text-gray-500">Please check back later for new arrivals.</p>
+          </div>
+        ) : (
+          <>
+            {/* Gowns Grid */}
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
+          {modernGowns.map((gown, index) => (
+            <div key={gown._id} className="group bg-white rounded-xl shadow-lg overflow-hidden transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
               <div className="relative h-96 overflow-hidden">
                 <img 
-                  src={gown.image} 
+                  src={getImageUrl(gown, index)} 
                   alt={gown.name}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                 />
@@ -57,10 +113,27 @@ function ModernGowns() {
                 </div>
               </div>
               <div className="p-6">
-                <h3 className="text-xl font-bold mb-3 text-gray-800">{gown.name}</h3>
+                <h3 className="text-xl font-bold mb-2 text-gray-800">{gown.name}</h3>
                 <p className="text-gray-600 mb-4 leading-relaxed">{gown.description}</p>
+                <div className="mb-4">
+                  <span className="text-2xl font-bold text-teal-600">${gown.price}</span>
+                  <span className="text-sm text-gray-500 ml-2">• {gown.fabric}</span>
+                </div>
+                <div className="mb-4">
+                  <span className="text-sm text-gray-600">Available Sizes: </span>
+                  <div className="flex gap-1 mt-1">
+                    {gown.available_sizes.map((size) => (
+                      <span key={size} className="text-xs bg-gray-100 px-2 py-1 rounded">
+                        {size}
+                      </span>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex justify-between items-center">
-                  <button className="bg-gradient-to-r from-teal-500 to-teal-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:from-teal-600 hover:to-teal-700 hover:shadow-md">
+                  <button 
+                    onClick={() => setSelectedGownForTryOn(gown)}
+                    className="bg-gradient-to-r from-teal-500 to-teal-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:from-teal-600 hover:to-teal-700 hover:shadow-md"
+                  >
                     Try On
                   </button>
                   <button className="border border-teal-500 text-teal-500 px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-teal-500 hover:text-white">
@@ -87,7 +160,17 @@ function ModernGowns() {
             </button>
           </div>
         </div>
+        </>
+        )}
       </div>
+
+      {/* AR Try-On Modal */}
+      {selectedGownForTryOn && (
+        <ARGownTryOn 
+          gown={selectedGownForTryOn} 
+          onClose={() => setSelectedGownForTryOn(null)} 
+        />
+      )}
     </div>
   )
 }

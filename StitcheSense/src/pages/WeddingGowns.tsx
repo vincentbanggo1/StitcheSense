@@ -1,6 +1,8 @@
 import Navigation from "../components/Navigation";
 import { useProducts } from "../hooks/useProducts";
 import type { Product, ProductImage } from "../services/api";
+import ARGownTryOn from "../components/ARComponents/ARGownTryOn";
+import { useState } from "react";
 // Import fallback images for products that don't have images
 import weddingGown1 from "../assets/Gown-imgs/image1.png";
 import weddingGown2 from "../assets/Gown-imgs/image2.png";
@@ -11,6 +13,7 @@ import weddingGown6 from "../assets/Gown-imgs/image6.png";
 
 function WeddingGowns() {
   const { getProductsByCategory, loading, error } = useProducts();
+  const [selectedGownForTryOn, setSelectedGownForTryOn] = useState<Product | null>(null);
   
   // Get wedding gowns from API
   const weddingGowns = getProductsByCategory("wedding");
@@ -137,7 +140,10 @@ function WeddingGowns() {
                       </div>
                     </div>
                     <div className="flex justify-between items-center">
-                      <button className="bg-gradient-to-r from-purple-500 to-purple-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:from-purple-600 hover:to-purple-700 hover:shadow-md">
+                      <button 
+                        onClick={() => setSelectedGownForTryOn(gown)}
+                        className="bg-gradient-to-r from-purple-500 to-purple-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:from-purple-600 hover:to-purple-700 hover:shadow-md"
+                      >
                         Try On
                       </button>
                       <button className="border border-purple-500 text-purple-500 px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-purple-500 hover:text-white">
@@ -167,6 +173,14 @@ function WeddingGowns() {
           </>
         )}
       </div>
+
+      {/* AR Try-On Modal */}
+      {selectedGownForTryOn && (
+        <ARGownTryOn 
+          gown={selectedGownForTryOn} 
+          onClose={() => setSelectedGownForTryOn(null)} 
+        />
+      )}
     </div>
   )
 }
