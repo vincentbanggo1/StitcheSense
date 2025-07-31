@@ -169,7 +169,7 @@ class ARDressAugmentationService:
         return self.pose_detector.process(rgb_frame)
     
     async def _apply_dress_augmentation(self, frame: np.ndarray, pose_results, dress_config: Dict[str, Any]) -> np.ndarray:
-        """Apply dress augmentation to the frame"""
+        """Apply dress augmentation to the frame using actual gown data"""
         augmented_frame = frame.copy()
         landmarks = pose_results.pose_landmarks.landmark
         
@@ -180,22 +180,68 @@ class ARDressAugmentationService:
         for i, landmark in enumerate(landmarks):
             pose_points[i] = (int(landmark.x * w), int(landmark.y * h))
         
-        # Apply different dress types
+        # Get actual gown information if available
+        gown_color = dress_config.get('gown_color', 'white')
+        gown_fabric = dress_config.get('gown_fabric', 'satin')
+        gown_category = dress_config.get('gown_category', 'wedding')
+        
+        # Convert gown color to RGB
+        color_rgb = self._get_color_from_name(gown_color)
+        
+        # Apply different dress types based on actual gown category
         dress_type = dress_config.get('type', 'evening_gown')
         
-        if dress_type == 'evening_gown':
-            augmented_frame = await self._apply_evening_gown(augmented_frame, pose_points, dress_config)
-        elif dress_type == 'wedding_dress':
-            augmented_frame = await self._apply_wedding_dress(augmented_frame, pose_points, dress_config)
-        elif dress_type == 'cocktail_dress':
-            augmented_frame = await self._apply_cocktail_dress(augmented_frame, pose_points, dress_config)
+        # Use actual gown data for more realistic rendering
+        enhanced_config = {
+            **dress_config,
+            'bodice_color': color_rgb,
+            'skirt_color': color_rgb,
+            'fabric_texture': gown_fabric,
+            'category': gown_category
+        }
+        
+        if dress_type == 'evening_gown' or gown_category == 'debut':
+            augmented_frame = await self._apply_evening_gown(augmented_frame, pose_points, enhanced_config)
+        elif dress_type == 'wedding_dress' or gown_category == 'wedding':
+            augmented_frame = await self._apply_wedding_dress(augmented_frame, pose_points, enhanced_config)
+        elif dress_type == 'cocktail_dress' or gown_category == 'modern':
+            augmented_frame = await self._apply_cocktail_dress(augmented_frame, pose_points, enhanced_config)
         elif dress_type == 'formal_gown':
-            augmented_frame = await self._apply_formal_gown(augmented_frame, pose_points, dress_config)
+            augmented_frame = await self._apply_formal_gown(augmented_frame, pose_points, enhanced_config)
+        else:
+            # Default to evening gown for any unknown type
+            augmented_frame = await self._apply_evening_gown(augmented_frame, pose_points, enhanced_config)
         
         return augmented_frame
     
+    def _get_color_from_name(self, color_name: str) -> Tuple[int, int, int]:
+        """Convert color name to RGB values for better AR rendering"""
+        color_map = {
+            'white': (255, 255, 255),
+            'ivory': (255, 255, 240),
+            'champagne': (247, 231, 206),
+            'blush': (255, 182, 193),
+            'blush pink': (255, 182, 193),
+            'rose gold': (183, 110, 121),
+            'pink': (255, 192, 203),
+            'lavender': (230, 230, 250),
+            'emerald': (80, 200, 120),
+            'midnight blue': (25, 25, 112),
+            'charcoal': (54, 69, 79),
+            'wine': (114, 47, 55),
+            'silver': (192, 192, 192),
+            'black': (0, 0, 0),
+            'gold': (255, 215, 0),
+            'navy': (0, 0, 128),
+            'burgundy': (128, 0, 32),
+            'cream': (255, 253, 208)
+        }
+        
+        normalized_color = color_name.lower().strip()
+        return color_map.get(normalized_color, (128, 128, 128))  # Default gray if color not found
+    
     async def _apply_evening_gown(self, frame: np.ndarray, pose_points: Dict, config: Dict) -> np.ndarray:
-        """Apply evening gown augmentation"""
+        """Apply evening gown augmentation with actual gown properties"""
         overlay = frame.copy()
         
         # Get key points
@@ -207,7 +253,11 @@ class ARDressAugmentationService:
         right_knee = pose_points.get(26)
         
         if all([left_shoulder, right_shoulder, left_hip, right_hip]):
-            # Draw bodice (fitted top)
+            # Get actual gown color
+            gown_color = config.get('bodice_color', self.color_map['bodice'])
+            fabric_type = config.get('fabric_texture', 'satin')
+            
+            # Draw bodice (fitted top) with actual gown color
             bodice_points = np.array([
                 left_shoulder,
                 right_shoulder,
@@ -215,12 +265,23 @@ class ARDressAugmentationService:
                 (left_hip[0] - 20, left_hip[1])
             ], np.int32)
             
-            color = config.get('bodice_color', self.color_map['bodice'])
-            cv2.fillPoly(overlay, [bodice_points], color)
+            cv2.fillPoly(overlay, [bodice_points], gown_color)
             
-            # Draw flowing skirt
+            # Add fabric texture effect for certain materials
+            if fabric_type.lower() in ['sequin', 'beaded', 'metallic']:
+                # Add sparkle effect for special fabrics
+                self._add_sparkle_effect(overlay, bodice_points, gown_color)
+            
+            # Draw flowing skirt with same color
             if left_knee and right_knee:
-                skirt_width = int(abs(right_shoulder[0] - left_shoulder[0]) * 2.5)
+                # Adjust skirt style based on fabric type
+                skirt_width_multiplier = 2.5
+                if fabric_type.lower() in ['tulle', 'chiffon']:
+                    skirt_width_multiplier = 3.0  # More voluminous for light fabrics
+                elif fabric_type.lower() in ['satin', 'silk']:
+                    skirt_width_multiplier = 2.0  # More fitted for structured fabrics
+                
+                skirt_width = int(abs(right_shoulder[0] - left_shoulder[0]) * skirt_width_multiplier)
                 skirt_points = np.array([
                     (left_hip[0] - 20, left_hip[1]),
                     (right_hip[0] + 20, right_hip[1]),
@@ -228,15 +289,37 @@ class ARDressAugmentationService:
                     (left_knee[0] - skirt_width//2, left_knee[1] + 100)
                 ], np.int32)
                 
-                skirt_color = config.get('skirt_color', self.color_map['skirt'])
+                # Slightly lighter shade for skirt
+                skirt_color = tuple(min(255, c + 20) for c in gown_color)
                 cv2.fillPoly(overlay, [skirt_points], skirt_color)
         
         # Blend with original frame
         alpha = config.get('opacity', 0.7)
         return cv2.addWeighted(frame, 1 - alpha, overlay, alpha, 0)
     
+    def _add_sparkle_effect(self, overlay: np.ndarray, region_points: np.ndarray, base_color: Tuple[int, int, int]):
+        """Add sparkle effect for special fabric types"""
+        import random
+        
+        # Get bounding box of the region
+        x_coords = region_points[:, 0]
+        y_coords = region_points[:, 1]
+        min_x, max_x = np.min(x_coords), np.max(x_coords)
+        min_y, max_y = np.min(y_coords), np.max(y_coords)
+        
+        # Add random sparkle points
+        for _ in range(20):  # Number of sparkles
+            x = random.randint(min_x, max_x)
+            y = random.randint(min_y, max_y)
+            
+            # Check if point is inside the region
+            if cv2.pointPolygonTest(region_points, (x, y), False) >= 0:
+                # Add bright sparkle
+                sparkle_color = tuple(min(255, c + 100) for c in base_color)
+                cv2.circle(overlay, (x, y), 2, sparkle_color, -1)
+    
     async def _apply_wedding_dress(self, frame: np.ndarray, pose_points: Dict, config: Dict) -> np.ndarray:
-        """Apply wedding dress augmentation with train and veil"""
+        """Apply wedding dress augmentation with actual gown properties and realistic styling"""
         overlay = frame.copy()
         
         # Get key points
@@ -247,19 +330,42 @@ class ARDressAugmentationService:
         nose = pose_points.get(0)
         
         if all([left_shoulder, right_shoulder, left_hip, right_hip]):
+            # Get actual gown properties
+            gown_color = config.get('bodice_color', (255, 255, 255))  # Default white
+            fabric_type = config.get('fabric_texture', 'satin')
+            gown_price = config.get('gown_price', 0)
+            
+            # Adjust styling based on price point (higher price = more elaborate)
+            is_premium = gown_price > 3000 if gown_price else False
+            
             # Draw fitted bodice with sweetheart neckline
+            neckline_offset = 30 if not is_premium else 20  # Higher neckline for premium
             bodice_points = np.array([
-                (left_shoulder[0], left_shoulder[1] + 30),  # Lower neckline
-                (right_shoulder[0], right_shoulder[1] + 30),
+                (left_shoulder[0], left_shoulder[1] + neckline_offset),
+                (right_shoulder[0], right_shoulder[1] + neckline_offset),
                 (right_hip[0] + 15, right_hip[1] - 20),
                 (left_hip[0] - 15, left_hip[1] - 20)
             ], np.int32)
             
-            cv2.fillPoly(overlay, [bodice_points], (255, 255, 255))  # White
+            cv2.fillPoly(overlay, [bodice_points], gown_color)
             
-            # Draw full ball gown skirt
-            skirt_width = int(abs(right_shoulder[0] - left_shoulder[0]) * 3)
+            # Add premium details for expensive gowns
+            if is_premium:
+                # Add lace or beading effect
+                if fabric_type.lower() in ['lace', 'beaded', 'embellished']:
+                    self._add_wedding_embellishments(overlay, bodice_points, gown_color)
+            
+            # Draw ball gown skirt - size based on fabric type
+            skirt_width_multiplier = 3.0
+            if fabric_type.lower() in ['tulle', 'organza']:
+                skirt_width_multiplier = 4.0  # Extra voluminous for light fabrics
+            elif fabric_type.lower() in ['mikado', 'duchess satin']:
+                skirt_width_multiplier = 2.5  # More structured for heavy fabrics
+            
+            skirt_width = int(abs(right_shoulder[0] - left_shoulder[0]) * skirt_width_multiplier)
             center_x = (left_hip[0] + right_hip[0]) // 2
+            
+            # Create a more realistic ball gown shape
             skirt_points = np.array([
                 (left_hip[0] - 15, left_hip[1] - 20),
                 (right_hip[0] + 15, right_hip[1] - 20),
@@ -267,9 +373,21 @@ class ARDressAugmentationService:
                 (center_x - skirt_width//2, left_hip[1] + 200)
             ], np.int32)
             
-            cv2.fillPoly(overlay, [skirt_points], (250, 250, 250))  # Off-white
+            # Slightly different shade for skirt to show dimension
+            skirt_color = tuple(max(0, c - 10) for c in gown_color)
+            cv2.fillPoly(overlay, [skirt_points], skirt_color)
             
-            # Add veil if configured
+            # Add train for premium dresses
+            if is_premium:
+                train_points = np.array([
+                    (center_x - skirt_width//3, left_hip[1] + 180),
+                    (center_x + skirt_width//3, left_hip[1] + 180),
+                    (center_x + skirt_width//4, left_hip[1] + 280),
+                    (center_x - skirt_width//4, left_hip[1] + 280)
+                ], np.int32)
+                cv2.fillPoly(overlay, [train_points], skirt_color)
+            
+            # Add veil if configured and it's a wedding dress
             if config.get('include_veil', True) and nose:
                 veil_points = np.array([
                     (nose[0] - 80, nose[1] - 30),
@@ -278,13 +396,36 @@ class ARDressAugmentationService:
                     (left_shoulder[0] - 40, left_shoulder[1] + 60)
                 ], np.int32)
                 
-                cv2.fillPoly(overlay, [veil_points], (255, 255, 255, 100))  # Transparent white
+                # Semi-transparent veil
+                veil_overlay = overlay.copy()
+                cv2.fillPoly(veil_overlay, [veil_points], gown_color)
+                overlay = cv2.addWeighted(overlay, 0.8, veil_overlay, 0.2, 0)
         
         alpha = config.get('opacity', 0.8)
         return cv2.addWeighted(frame, 1 - alpha, overlay, alpha, 0)
     
+    def _add_wedding_embellishments(self, overlay: np.ndarray, region_points: np.ndarray, base_color: Tuple[int, int, int]):
+        """Add embellishments like lace patterns or beading to wedding dress bodice"""
+        import random
+        
+        # Get bounding box
+        x_coords = region_points[:, 0]
+        y_coords = region_points[:, 1]
+        min_x, max_x = np.min(x_coords), np.max(x_coords)
+        min_y, max_y = np.min(y_coords), np.max(y_coords)
+        
+        # Add decorative elements
+        embellishment_color = tuple(min(255, c + 30) for c in base_color)
+        
+        # Create lace-like pattern
+        for i in range(5):  # Number of decorative lines
+            y = min_y + (max_y - min_y) * i // 5
+            for x in range(min_x, max_x, 8):  # Spacing between elements
+                if cv2.pointPolygonTest(region_points, (x, y), False) >= 0:
+                    cv2.circle(overlay, (x, y), 1, embellishment_color, -1)
+    
     async def _apply_cocktail_dress(self, frame: np.ndarray, pose_points: Dict, config: Dict) -> np.ndarray:
-        """Apply cocktail dress augmentation (shorter, fitted)"""
+        """Apply cocktail dress augmentation with actual gown properties"""
         overlay = frame.copy()
         
         left_shoulder = pose_points.get(11)
@@ -293,22 +434,54 @@ class ARDressAugmentationService:
         right_hip = pose_points.get(24)
         
         if all([left_shoulder, right_shoulder, left_hip, right_hip]):
+            # Get actual gown properties
+            gown_color = config.get('bodice_color', (0, 0, 0))  # Default black for cocktail
+            fabric_type = config.get('fabric_texture', 'chiffon')
+            gown_price = config.get('gown_price', 0)
+            
+            # Adjust length based on style
+            is_mini = fabric_type.lower() in ['satin', 'taffeta']
+            length_offset = 60 if is_mini else 80
+            
             # Fitted dress ending above knee
             dress_points = np.array([
                 left_shoulder,
                 right_shoulder,
-                (right_hip[0] + 25, right_hip[1] + 80),
-                (left_hip[0] - 25, left_hip[1] + 80)
+                (right_hip[0] + 25, right_hip[1] + length_offset),
+                (left_hip[0] - 25, left_hip[1] + length_offset)
             ], np.int32)
             
-            color = config.get('dress_color', (0, 0, 0))  # Black cocktail dress
-            cv2.fillPoly(overlay, [dress_points], color)
+            cv2.fillPoly(overlay, [dress_points], gown_color)
+            
+            # Add texture effects for premium fabrics
+            if gown_price > 1500:  # Premium cocktail dress
+                if fabric_type.lower() in ['sequin', 'beaded']:
+                    self._add_cocktail_sparkle(overlay, dress_points, gown_color)
         
         alpha = config.get('opacity', 0.75)
         return cv2.addWeighted(frame, 1 - alpha, overlay, alpha, 0)
     
+    def _add_cocktail_sparkle(self, overlay: np.ndarray, region_points: np.ndarray, base_color: Tuple[int, int, int]):
+        """Add sparkle effects for premium cocktail dresses"""
+        import random
+        
+        # Get bounding box
+        x_coords = region_points[:, 0]
+        y_coords = region_points[:, 1]
+        min_x, max_x = np.min(x_coords), np.max(x_coords)
+        min_y, max_y = np.min(y_coords), np.max(y_coords)
+        
+        # Add sparkle points
+        sparkle_color = tuple(min(255, c + 50) for c in base_color)
+        
+        for _ in range(15):  # Number of sparkle points
+            x = random.randint(min_x, max_x)
+            y = random.randint(min_y, max_y)
+            if cv2.pointPolygonTest(region_points, (x, y), False) >= 0:
+                cv2.circle(overlay, (x, y), 2, sparkle_color, -1)
+    
     async def _apply_formal_gown(self, frame: np.ndarray, pose_points: Dict, config: Dict) -> np.ndarray:
-        """Apply formal gown with elegant draping"""
+        """Apply formal gown with elegant draping using actual gown properties"""
         overlay = frame.copy()
         
         left_shoulder = pose_points.get(11)
@@ -319,29 +492,67 @@ class ARDressAugmentationService:
         right_ankle = pose_points.get(28)
         
         if all([left_shoulder, right_shoulder, left_hip, right_hip]):
-            # Empire waist design
+            # Get actual gown properties
+            gown_color = config.get('bodice_color', (128, 0, 128))  # Default purple
+            fabric_type = config.get('fabric_texture', 'chiffon')
+            gown_price = config.get('gown_price', 0)
+            
+            # Empire waist design - adjust based on price point
+            waist_position = 60 if gown_price > 2000 else 70  # Higher waist for premium
             bodice_points = np.array([
                 left_shoulder,
                 right_shoulder,
-                (right_shoulder[0], right_shoulder[1] + 60),
-                (left_shoulder[0], left_shoulder[1] + 60)
+                (right_shoulder[0], right_shoulder[1] + waist_position),
+                (left_shoulder[0], left_shoulder[1] + waist_position)
             ], np.int32)
             
-            cv2.fillPoly(overlay, [bodice_points], config.get('bodice_color', (128, 0, 128)))
+            cv2.fillPoly(overlay, [bodice_points], gown_color)
             
-            # Flowing skirt to ankles
+            # Flowing skirt to ankles - adjust flow based on fabric
             if left_ankle and right_ankle:
+                skirt_flow = 30
+                if fabric_type.lower() in ['chiffon', 'organza']:
+                    skirt_flow = 50  # More flowing for light fabrics
+                elif fabric_type.lower() in ['crepe', 'jersey']:
+                    skirt_flow = 20  # More fitted for structured fabrics
+                
                 skirt_points = np.array([
-                    (left_shoulder[0], left_shoulder[1] + 60),
-                    (right_shoulder[0], right_shoulder[1] + 60),
-                    (right_ankle[0] + 30, right_ankle[1]),
-                    (left_ankle[0] - 30, left_ankle[1])
+                    (left_shoulder[0], left_shoulder[1] + waist_position),
+                    (right_shoulder[0], right_shoulder[1] + waist_position),
+                    (right_ankle[0] + skirt_flow, right_ankle[1]),
+                    (left_ankle[0] - skirt_flow, left_ankle[1])
                 ], np.int32)
                 
-                cv2.fillPoly(overlay, [skirt_points], config.get('skirt_color', (138, 43, 226)))
+                # Slightly different shade for depth
+                skirt_color = tuple(max(0, c - 15) for c in gown_color)
+                cv2.fillPoly(overlay, [skirt_points], skirt_color)
+                
+                # Add premium details
+                if gown_price > 2500:
+                    if fabric_type.lower() in ['sequin', 'beaded', 'embellished']:
+                        self._add_formal_embellishments(overlay, skirt_points, gown_color)
         
         alpha = config.get('opacity', 0.7)
         return cv2.addWeighted(frame, 1 - alpha, overlay, alpha, 0)
+    
+    def _add_formal_embellishments(self, overlay: np.ndarray, region_points: np.ndarray, base_color: Tuple[int, int, int]):
+        """Add embellishments for premium formal gowns"""
+        import random
+        
+        # Get bounding box
+        x_coords = region_points[:, 0]
+        y_coords = region_points[:, 1]
+        min_x, max_x = np.min(x_coords), np.max(x_coords)
+        min_y, max_y = np.min(y_coords), np.max(y_coords)
+        
+        # Add gradient or beading effect
+        embellishment_color = tuple(min(255, c + 40) for c in base_color)
+        
+        # Create vertical lines for beading effect
+        for x in range(min_x, max_x, 20):
+            for y in range(min_y, max_y, 15):
+                if cv2.pointPolygonTest(region_points, (x, y), False) >= 0:
+                    cv2.circle(overlay, (x, y), 1, embellishment_color, -1)
     
     async def _calculate_measurements(self, pose_results, frame_shape: Tuple[int, int, int], scale_factor: float = 1.0) -> Dict[str, float]:
         """Calculate body measurements from pose landmarks with scale compensation"""

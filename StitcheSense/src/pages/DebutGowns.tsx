@@ -142,12 +142,21 @@ function DebutGowns() {
                 <div className="flex justify-between items-center">
                   <button 
                     onClick={() => setSelectedGownForTryOn(gown)}
-                    className="bg-gradient-to-r from-pink-500 to-pink-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:from-pink-600 hover:to-pink-700 hover:shadow-md"
+                    className="group bg-gradient-to-r from-pink-600 via-rose-500 to-purple-600 text-white px-6 py-3 rounded-xl font-semibold transition-all duration-300 hover:shadow-xl hover:scale-105 transform flex items-center space-x-2"
                   >
-                    Try On
+                    <svg className="w-5 h-5 group-hover:animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    <span>Virtual Try-On</span>
+                    <span className="text-xs bg-white/20 px-2 py-1 rounded-full">AR</span>
                   </button>
-                  <button className="border border-pink-500 text-pink-500 px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-pink-500 hover:text-white">
-                    Add to Wishlist
+                  <button className="border-2 border-pink-500 text-pink-500 px-4 py-2 rounded-xl font-medium transition-all duration-300 hover:bg-pink-500 hover:text-white hover:shadow-lg">
+                    <div className="flex items-center space-x-2">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                      </svg>
+                      <span>Wishlist</span>
+                    </div>
                   </button>
                 </div>
               </div>
