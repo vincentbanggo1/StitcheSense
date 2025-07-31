@@ -14,6 +14,10 @@ interface DressTemplate {
     fabric_type?: string;
     price?: number;
     sizes?: string[];
+    gown_image_url?: string;
+    gown_image_data?: string;
+    gown_image_content_type?: string;
+    use_actual_gown?: boolean;
   };
 }
 
@@ -79,7 +83,12 @@ const ARGownTryOn: React.FC<ARGownTryOnProps> = ({ gown, onClose }) => {
             opacity: 0.7,
             fabric_type: gown.fabric,
             price: gown.price,
-            sizes: gown.available_sizes
+            sizes: gown.available_sizes,
+            // Add the actual gown image data (base64 encoded)
+            gown_image_data: gown.images?.[0]?.data,
+            gown_image_content_type: gown.images?.[0]?.content_type,
+            gown_image_url: gown.ar_model?.url, // AR model URL if available
+            use_actual_gown: true // Flag to tell backend to use real gown image
           }
         };
         
@@ -290,7 +299,21 @@ const ARGownTryOn: React.FC<ARGownTryOnProps> = ({ gown, onClose }) => {
           gown_fabric: gown.fabric,
           gown_color: gown.color,
           gown_price: gown.price,
-          available_sizes: gown.available_sizes
+          available_sizes: gown.available_sizes,
+          // Include the actual gown image assets
+          gown_image_data: gown.images?.[0]?.data, // Base64 image data
+          gown_image_content_type: gown.images?.[0]?.content_type, // MIME type
+          gown_ar_model_url: gown.ar_model?.url, // AR model URL if available
+          gown_all_images: gown.images?.map(img => ({
+            data: img.data,
+            content_type: img.content_type,
+            is_primary: img.is_primary
+          })) || [],
+          use_actual_gown: true,
+          // Add detailed styling information
+          gown_description: gown.description,
+          is_custom_gown: selectedTemplate.id.startsWith('custom_'),
+          has_ar_fitting: gown.has_ar_fitting
         }
       };
       

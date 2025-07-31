@@ -180,6 +180,24 @@ class ARDressAugmentationService:
         for i, landmark in enumerate(landmarks):
             pose_points[i] = (int(landmark.x * w), int(landmark.y * h))
         
+        # Check if we have actual gown image data from database
+        use_actual_gown = dress_config.get('use_actual_gown', False)
+        gown_image_data = dress_config.get('gown_image_data')
+        
+        if use_actual_gown and gown_image_data:
+            logger.info("Using actual gown image from database for AR rendering")
+            # Load and process the actual gown image
+            actual_gown_image = await self._load_gown_image(gown_image_data, dress_config.get('gown_image_content_type'))
+            if actual_gown_image is not None:
+                # Apply the actual gown image to the body pose
+                augmented_frame = await self._apply_actual_gown_image(augmented_frame, pose_points, actual_gown_image, dress_config)
+                return augmented_frame
+            else:
+                logger.warning("Failed to load actual gown image, falling back to template rendering")
+        
+        # Fallback to template-based rendering if no actual gown image
+        logger.info("Using template-based dress rendering")
+        
         # Get actual gown information if available
         gown_color = dress_config.get('gown_color', 'white')
         gown_fabric = dress_config.get('gown_fabric', 'satin')
@@ -213,6 +231,165 @@ class ARDressAugmentationService:
             augmented_frame = await self._apply_evening_gown(augmented_frame, pose_points, enhanced_config)
         
         return augmented_frame
+    
+    async def _load_gown_image(self, gown_image_data: str, content_type: str = None) -> Optional[np.ndarray]:
+        """Load actual gown image from base64 data"""
+        try:
+            if not gown_image_data:
+                logger.warning("No gown image data provided")
+                return None
+                
+            # Remove data URL prefix if present
+            if gown_image_data.startswith('data:'):
+                gown_image_data = gown_image_data.split(',')[1]
+            
+            # Decode base64 image data
+            image_bytes = base64.b64decode(gown_image_data)
+            
+            # Convert to PIL Image
+            pil_image = Image.open(BytesIO(image_bytes))
+            
+            # Convert to RGB if necessary
+            if pil_image.mode != 'RGB':
+                pil_image = pil_image.convert('RGB')
+            
+            # Convert PIL image to OpenCV format
+            cv_image = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
+            
+            logger.info(f"Successfully loaded gown image: {cv_image.shape}")
+            return cv_image
+            
+        except Exception as e:
+            logger.error(f"Failed to load gown image: {e}")
+            return None
+    
+    async def _apply_actual_gown_image(self, frame: np.ndarray, pose_points: Dict[int, Tuple[int, int]], 
+                                     gown_image: np.ndarray, dress_config: Dict[str, Any]) -> np.ndarray:
+        """Apply the actual gown image to the detected body pose"""
+        try:
+            # Get key body points for gown fitting
+            left_shoulder = pose_points.get(11)
+            right_shoulder = pose_points.get(12)
+            left_hip = pose_points.get(23)
+            right_hip = pose_points.get(24)
+            left_knee = pose_points.get(25)
+            right_knee = pose_points.get(26)
+            left_ankle = pose_points.get(27)
+            right_ankle = pose_points.get(28)
+            
+            if not all([left_shoulder, right_shoulder, left_hip, right_hip]):
+                logger.warning("Insufficient pose landmarks for gown fitting")
+                return frame
+            
+            # Calculate body dimensions
+            shoulder_width = abs(right_shoulder[0] - left_shoulder[0])
+            torso_height = abs(left_hip[1] - left_shoulder[1])
+            
+            # Determine gown area (from shoulders to feet or available points)
+            if left_ankle and right_ankle:
+                gown_height = abs(max(left_ankle[1], right_ankle[1]) - min(left_shoulder[1], right_shoulder[1]))
+            elif left_knee and right_knee:
+                gown_height = abs(max(left_knee[1], right_knee[1]) - min(left_shoulder[1], right_shoulder[1])) + 100
+            else:
+                gown_height = torso_height * 2  # Estimate
+            
+            # Calculate gown positioning
+            gown_center_x = (left_shoulder[0] + right_shoulder[0]) // 2
+            gown_top_y = min(left_shoulder[1], right_shoulder[1])
+            
+            # Determine gown width based on category and style
+            gown_category = dress_config.get('gown_category', 'wedding')
+            if gown_category == 'wedding':
+                gown_width = int(shoulder_width * 2.5)  # Wide for wedding dress
+            elif gown_category == 'debut':
+                gown_width = int(shoulder_width * 2.2)  # Medium width for debut
+            else:  # modern
+                gown_width = int(shoulder_width * 1.8)  # More fitted for modern
+            
+            # Resize the gown image to fit the body
+            gown_resized = cv2.resize(gown_image, (gown_width, gown_height))
+            
+            # Calculate placement coordinates
+            x_start = max(0, gown_center_x - gown_width // 2)
+            y_start = max(0, gown_top_y)
+            x_end = min(frame.shape[1], x_start + gown_width)
+            y_end = min(frame.shape[0], y_start + gown_height)
+            
+            # Adjust gown size if it goes beyond frame boundaries
+            actual_width = x_end - x_start
+            actual_height = y_end - y_start
+            
+            if actual_width != gown_width or actual_height != gown_height:
+                gown_resized = cv2.resize(gown_resized, (actual_width, actual_height))
+            
+            # Create a mask to blend the gown naturally
+            mask = self._create_gown_mask(gown_resized, pose_points, dress_config)
+            
+            # Apply the gown with blending
+            frame_section = frame[y_start:y_end, x_start:x_end]
+            
+            # Blend the gown with the background using the mask
+            alpha = dress_config.get('opacity', 0.8)
+            
+            # Create 3-channel mask if needed
+            if len(mask.shape) == 2:
+                mask_3d = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
+            else:
+                mask_3d = mask
+            
+            # Normalize mask to 0-1 range
+            mask_normalized = mask_3d.astype(np.float32) / 255.0
+            
+            # Blend the images
+            blended = frame_section.astype(np.float32) * (1 - mask_normalized * alpha) + \
+                     gown_resized.astype(np.float32) * (mask_normalized * alpha)
+            
+            # Place the blended result back in the frame
+            frame[y_start:y_end, x_start:x_end] = blended.astype(np.uint8)
+            
+            logger.info(f"Successfully applied actual gown image at position ({x_start}, {y_start}) size ({actual_width}, {actual_height})")
+            
+            return frame
+            
+        except Exception as e:
+            logger.error(f"Failed to apply actual gown image: {e}")
+            return frame
+    
+    def _create_gown_mask(self, gown_image: np.ndarray, pose_points: Dict[int, Tuple[int, int]], 
+                         dress_config: Dict[str, Any]) -> np.ndarray:
+        """Create a mask for natural gown blending based on body pose"""
+        height, width = gown_image.shape[:2]
+        mask = np.zeros((height, width), dtype=np.uint8)
+        
+        # Create a basic dress-shaped mask
+        # Top part (bodice) - more fitted
+        bodice_height = height // 3
+        bodice_width = width // 2
+        
+        # Bottom part (skirt) - flowing
+        skirt_height = height - bodice_height
+        
+        # Draw bodice area (fitted)
+        bodice_start_x = (width - bodice_width) // 2
+        cv2.rectangle(mask, 
+                     (bodice_start_x, 0), 
+                     (bodice_start_x + bodice_width, bodice_height), 
+                     255, -1)
+        
+        # Draw skirt area (flowing)
+        skirt_points = np.array([
+            [bodice_start_x, bodice_height],
+            [bodice_start_x + bodice_width, bodice_height],
+            [width - 10, height - 10],
+            [10, height - 10]
+        ], np.int32)
+        
+        cv2.fillPoly(mask, [skirt_points], 255)
+        
+        # Apply gaussian blur for smoother blending
+        mask = cv2.GaussianBlur(mask, (21, 21), 0)
+        
+        return mask
     
     def _get_color_from_name(self, color_name: str) -> Tuple[int, int, int]:
         """Convert color name to RGB values for better AR rendering"""
