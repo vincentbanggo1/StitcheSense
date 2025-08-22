@@ -5,8 +5,11 @@ import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import Gowns from "./pages/Gowns";
 import WeddingGowns from "./pages/WeddingGowns";
+import WeddingGownDetails from "./pages/WeddingGownDetails";
 import DebutGowns from "./pages/DebutGowns";
+import DebutGownDetails from "./pages/DebutGownDetails";
 import ModernGowns from "./pages/ModernGowns";
+import ModernGownDetails from "./pages/ModernGownDetails";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminProductManager from "./pages/AdminProductManager";
 import AIBodyMeasurement from "./pages/AIBodyMeasurement";
@@ -33,17 +36,30 @@ export const router = createBrowserRouter([
     path: "/gowns",
     element: <Gowns />,
   },
+
   {
     path: "/gowns/wedding",
     element: <WeddingGowns />,
+  },
+  {
+    path: "/gowns/wedding/:id",
+    element: <WeddingGownDetails />,
   },
   {
     path: "/gowns/debut",
     element: <DebutGowns />,
   },
   {
+    path: "/gowns/debut/:id",
+    element: <DebutGownDetails />,
+  },
+  {
     path: "/gowns/modern",
     element: <ModernGowns />,
+  },
+  {
+    path: "/gowns/modern/:id",
+    element: <ModernGownDetails />,
   },
   {
     path: "/admin",
@@ -61,5 +77,4 @@ export const router = createBrowserRouter([
     path: "/ar-gown-fitting",
     element: <ARGownFitting />,
   },
-  
 ]);
