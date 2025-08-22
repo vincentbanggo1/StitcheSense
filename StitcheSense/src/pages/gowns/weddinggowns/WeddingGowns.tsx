@@ -1,16 +1,9 @@
-import Navigation from "../components/Navigation";
-import { useProducts } from "../hooks/useProducts";
+import Navigation from "../../../components/Navigation";
+import { useProducts } from "../../../hooks/useProducts";
 
-import ProductCard from "../components/ProductCard";
+import ProductCard from "../../../components/ProductCard";
 
 import { useNavigate } from "react-router";
-// Import fallback images for products that don't have images
-import weddingGown1 from "../assets/Gown-imgs/image1.png";
-import weddingGown2 from "../assets/Gown-imgs/image2.png";
-import weddingGown3 from "../assets/Gown-imgs/image3.png";
-import weddingGown4 from "../assets/Gown-imgs/image4.png";
-import weddingGown5 from "../assets/Gown-imgs/image5.png";
-import weddingGown6 from "../assets/Gown-imgs/image6.png";
 
 function WeddingGowns() {
   const navigate = useNavigate();
@@ -20,14 +13,6 @@ function WeddingGowns() {
   const weddingGowns = getProductsByCategory("wedding");
 
   // Fallback images array for products without images
-  const fallbackImages = [
-    weddingGown1,
-    weddingGown2,
-    weddingGown3,
-    weddingGown4,
-    weddingGown5,
-    weddingGown6,
-  ];
 
   if (loading) {
     return (
@@ -102,11 +87,11 @@ function WeddingGowns() {
           <>
             {/* Gowns Grid */}
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
-              {weddingGowns.map((gown, index) => (
+              {weddingGowns.map((gown) => (
                 <ProductCard
                   key={gown._id}
                   product={gown}
-                  fallbackImage={fallbackImages[index % fallbackImages.length]}
+                  fallbackImage={""}
                   onViewDetails={(product) => {
                     navigate(`/gowns/wedding/${product._id}`);
                   }}

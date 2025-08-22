@@ -37,7 +37,7 @@ interface ARGownTryOnProps {
 
 const ARGownTryOn: React.FC<ARGownTryOnProps> = ({ gown, onClose }) => {
   const [isConnected, setIsConnected] = useState(false);
-  const [dressTemplates, setDressTemplates] = useState<DressTemplate[]>([]);
+
   const [selectedTemplate, setSelectedTemplate] =
     useState<DressTemplate | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -69,8 +69,6 @@ const ARGownTryOn: React.FC<ARGownTryOnProps> = ({ gown, onClose }) => {
     try {
       const response = await axios.get(`${API_BASE}/ar/dress-templates`);
       if (response.data.success) {
-        setDressTemplates(response.data.templates);
-
         // Create a custom template based on the actual gown properties
         const customTemplate: DressTemplate = {
           id: `custom_${gown._id}`,
@@ -98,11 +96,6 @@ const ARGownTryOn: React.FC<ARGownTryOnProps> = ({ gown, onClose }) => {
         };
 
         // Add the custom template at the beginning
-        const templatesWithCustom = [
-          customTemplate,
-          ...response.data.templates,
-        ];
-        setDressTemplates(templatesWithCustom);
 
         // Auto-select the custom template for this specific gown
         setSelectedTemplate(customTemplate);
@@ -334,10 +327,6 @@ const ARGownTryOn: React.FC<ARGownTryOnProps> = ({ gown, onClose }) => {
 
       wsRef.current.send(JSON.stringify(message));
     }
-  };
-
-  const changeDress = (template: DressTemplate) => {
-    setSelectedTemplate(template);
   };
 
   const stopARSession = () => {

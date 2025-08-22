@@ -1,9 +1,9 @@
 import { Link } from "react-router";
-import Navigation from "../components/Navigation";
+import Navigation from "../../components/Navigation";
 // Import category images
-import weddingGownImage from "../assets/Gown-imgs/image1.png";
-import debutGownImage from "../assets/Gown-imgs/Debut-Gowns/image1.png";
-import modernGownImage from "../assets/Gown-imgs/Modern-Gowns/image1.png";
+import weddingGownImage from "../../assets/Gown-imgs/image1.png";
+import debutGownImage from "../../assets/Gown-imgs/Debut-Gowns/image1.png";
+import modernGownImage from "../../assets/Gown-imgs/Modern-Gowns/image1.png";
 
 function Gowns() {
   return (

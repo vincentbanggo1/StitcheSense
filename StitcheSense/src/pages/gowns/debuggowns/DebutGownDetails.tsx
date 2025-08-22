@@ -1,17 +1,9 @@
 import { useParams, useNavigate } from "react-router";
-import { useProducts } from "../hooks/useProducts";
-import Navigation from "../components/Navigation";
+import { useProducts } from "../../../hooks/useProducts";
+import Navigation from "../../../components/Navigation";
 import { useState } from "react";
-import ARGownTryOn from "../components/ARComponents/ARGownTryOn";
-import type { Product } from "../services/api";
-
-// Import fallback images
-import debutGown1 from "../assets/Gown-imgs/image1.png";
-import debutGown2 from "../assets/Gown-imgs/image2.png";
-import debutGown3 from "../assets/Gown-imgs/image3.png";
-import debutGown4 from "../assets/Gown-imgs/image4.png";
-import debutGown5 from "../assets/Gown-imgs/image5.png";
-import debutGown6 from "../assets/Gown-imgs/image6.png";
+import ARGownTryOn from "../../../components/ARComponents/ARGownTryOn";
+import type { Product } from "../../../services/api";
 
 function DebutGownDetails() {
   const { id } = useParams<{ id: string }>();
@@ -24,24 +16,6 @@ function DebutGownDetails() {
   const debutGowns = getProductsByCategory("debut");
   const product = debutGowns.find((gown) => gown._id === id);
 
-  // Fallback images array
-  const fallbackImages = [
-    debutGown1,
-    debutGown2,
-    debutGown3,
-    debutGown4,
-    debutGown5,
-    debutGown6,
-  ];
-
-  // Get fallback image for this product
-  const getFallbackImage = (productId: string) => {
-    const index =
-      Math.abs(productId.split("").reduce((a, b) => a + b.charCodeAt(0), 0)) %
-      fallbackImages.length;
-    return fallbackImages[index];
-  };
-
   // Get product image or fallback
   const getProductImage = (product: Product) => {
     if (product.images && product.images.length > 0) {
@@ -49,7 +23,7 @@ function DebutGownDetails() {
         product.images.find((img) => img.is_primary) || product.images[0];
       return `data:${primaryImage.content_type};base64,${primaryImage.data}`;
     }
-    return getFallbackImage(product._id);
+    return "";
   };
 
   if (loading) {

@@ -1,16 +1,9 @@
-import Navigation from "../components/Navigation";
-import { useProducts } from "../hooks/useProducts";
+import Navigation from "../../../components/Navigation";
+import { useProducts } from "../../../hooks/useProducts";
 
-import ProductCard from "../components/ProductCard";
+import ProductCard from "../../../components/ProductCard";
 
 import { useNavigate } from "react-router";
-// Import modern gown images
-import modernGown1 from "../assets/Gown-imgs/Modern-Gowns/image1.png";
-import modernGown2 from "../assets/Gown-imgs/Modern-Gowns/image2.png";
-import modernGown3 from "../assets/Gown-imgs/Modern-Gowns/image3.png";
-import modernGown4 from "../assets/Gown-imgs/Modern-Gowns/image4.png";
-import modernGown5 from "../assets/Gown-imgs/Modern-Gowns/image5.png";
-import modernGown6 from "../assets/Gown-imgs/Modern-Gowns/image6.png";
 
 function ModernGowns() {
   const navigate = useNavigate();
@@ -18,16 +11,6 @@ function ModernGowns() {
 
   // Get modern gowns from API
   const modernGowns = getProductsByCategory("modern");
-
-  // Fallback images array
-  const fallbackImages = [
-    modernGown1,
-    modernGown2,
-    modernGown3,
-    modernGown4,
-    modernGown5,
-    modernGown6,
-  ];
 
   if (loading) {
     return (
@@ -100,11 +83,11 @@ function ModernGowns() {
           <>
             {/* Gowns Grid */}
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
-              {modernGowns.map((gown, index) => (
+              {modernGowns.map((gown) => (
                 <ProductCard
                   key={gown._id}
                   product={gown}
-                  fallbackImage={fallbackImages[index % fallbackImages.length]}
+                  fallbackImage={""}
                   theme="teal"
                   onViewDetails={(product) => {
                     navigate(`/gowns/modern/${product._id}`);

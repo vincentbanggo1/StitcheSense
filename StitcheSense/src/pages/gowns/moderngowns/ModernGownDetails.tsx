@@ -1,46 +1,20 @@
 import { useParams, useNavigate } from "react-router";
-import { useProducts } from "../hooks/useProducts";
-import Navigation from "../components/Navigation";
+import { useProducts } from "../../../hooks/useProducts";
+import Navigation from "../../../components/Navigation";
 import { useState } from "react";
-import ARGownTryOn from "../components/ARComponents/ARGownTryOn";
-import type { Product } from "../services/api";
+import ARGownTryOn from "../../../components/ARComponents/ARGownTryOn";
+import type { Product } from "../../../services/api";
 
-// Import fallback images
-import weddingGown1 from "../assets/Gown-imgs/image1.png";
-import weddingGown2 from "../assets/Gown-imgs/image2.png";
-import weddingGown3 from "../assets/Gown-imgs/image3.png";
-import weddingGown4 from "../assets/Gown-imgs/image4.png";
-import weddingGown5 from "../assets/Gown-imgs/image5.png";
-import weddingGown6 from "../assets/Gown-imgs/image6.png";
-
-function WeddingGownDetails() {
+function ModernGownDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getProductsByCategory, loading, error } = useProducts();
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [showARTryOn, setShowARTryOn] = useState(false);
 
-  // Get wedding gowns and find the specific product
-  const weddingGowns = getProductsByCategory("wedding");
-  const product = weddingGowns.find((gown) => gown._id === id);
-
-  // Fallback images array
-  const fallbackImages = [
-    weddingGown1,
-    weddingGown2,
-    weddingGown3,
-    weddingGown4,
-    weddingGown5,
-    weddingGown6,
-  ];
-
-  // Get fallback image for this product
-  const getFallbackImage = (productId: string) => {
-    const index =
-      Math.abs(productId.split("").reduce((a, b) => a + b.charCodeAt(0), 0)) %
-      fallbackImages.length;
-    return fallbackImages[index];
-  };
+  // Get modern gowns and find the specific product
+  const modernGowns = getProductsByCategory("modern");
+  const product = modernGowns.find((gown) => gown._id === id);
 
   // Get product image or fallback
   const getProductImage = (product: Product) => {
@@ -49,18 +23,18 @@ function WeddingGownDetails() {
         product.images.find((img) => img.is_primary) || product.images[0];
       return `data:${primaryImage.content_type};base64,${primaryImage.data}`;
     }
-    return getFallbackImage(product._id);
+    return "";
   };
 
   if (loading) {
     return (
-      <div className="wedding-gown-details-page min-h-screen bg-white font-['Tinos']">
+      <div className="modern-gown-details-page min-h-screen bg-white font-['Tinos']">
         <Navigation />
         <div className="flex justify-center items-center h-64">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-purple-500 mx-auto mb-4"></div>
+            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500 mx-auto mb-4"></div>
             <p className="text-xl text-gray-600">
-              Loading wedding gown details...
+              Loading modern gown details...
             </p>
           </div>
         </div>
@@ -70,19 +44,19 @@ function WeddingGownDetails() {
 
   if (error) {
     return (
-      <div className="wedding-gown-details-page min-h-screen bg-white font-['Tinos']">
+      <div className="modern-gown-details-page min-h-screen bg-white font-['Tinos']">
         <Navigation />
         <div className="container mx-auto px-4 py-8">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-red-600 mb-4">
-              Error Loading Wedding Gown
+              Error Loading Modern Gown
             </h2>
             <p className="text-gray-600 mb-4">{error}</p>
             <button
-              onClick={() => navigate("/gowns/wedding")}
-              className="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700 transition-colors"
+              onClick={() => navigate("/gowns/modern")}
+              className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
             >
-              Back to Wedding Gowns
+              Back to Modern Gowns
             </button>
           </div>
         </div>
@@ -92,21 +66,21 @@ function WeddingGownDetails() {
 
   if (!product) {
     return (
-      <div className="wedding-gown-details-page min-h-screen bg-white font-['Tinos']">
+      <div className="modern-gown-details-page min-h-screen bg-white font-['Tinos']">
         <Navigation />
         <div className="container mx-auto px-4 py-8">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-gray-800 mb-4">
-              Wedding Gown Not Found
+              Modern Gown Not Found
             </h2>
             <p className="text-gray-600 mb-4">
-              The wedding gown you're looking for doesn't exist.
+              The modern gown you're looking for doesn't exist.
             </p>
             <button
-              onClick={() => navigate("/gowns/wedding")}
-              className="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700 transition-colors"
+              onClick={() => navigate("/gowns/modern")}
+              className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
             >
-              Back to Wedding Gowns
+              Back to Modern Gowns
             </button>
           </div>
         </div>
@@ -125,7 +99,7 @@ function WeddingGownDetails() {
   };
 
   return (
-    <div className="wedding-gown-details-page min-h-screen bg-white font-['Tinos']">
+    <div className="modern-gown-details-page min-h-screen bg-white font-['Tinos']">
       <Navigation />
 
       {/* AR Try-On Modal */}
@@ -139,7 +113,7 @@ function WeddingGownDetails() {
               <li>
                 <button
                   onClick={() => navigate("/")}
-                  className="hover:text-purple-600 transition-colors"
+                  className="hover:text-blue-600 transition-colors"
                 >
                   Home
                 </button>
@@ -148,7 +122,7 @@ function WeddingGownDetails() {
               <li>
                 <button
                   onClick={() => navigate("/gowns")}
-                  className="hover:text-purple-600 transition-colors"
+                  className="hover:text-blue-600 transition-colors"
                 >
                   Gowns
                 </button>
@@ -156,10 +130,10 @@ function WeddingGownDetails() {
               <li>→</li>
               <li>
                 <button
-                  onClick={() => navigate("/gowns/wedding")}
-                  className="hover:text-purple-600 transition-colors"
+                  onClick={() => navigate("/gowns/modern")}
+                  className="hover:text-blue-600 transition-colors"
                 >
-                  Wedding Gowns
+                  Modern Gowns
                 </button>
               </li>
               <li>→</li>
@@ -203,7 +177,7 @@ function WeddingGownDetails() {
                 <h1 className="text-3xl font-bold text-gray-800 mb-2">
                   {product.name}
                 </h1>
-                <p className="text-2xl font-semibold text-purple-600">
+                <p className="text-2xl font-semibold text-blue-600">
                   ₱{product.price.toLocaleString()}
                 </p>
               </div>
@@ -251,8 +225,8 @@ function WeddingGownDetails() {
                       onClick={() => setSelectedSize(size)}
                       className={`py-2 px-4 border rounded-lg text-center transition-colors ${
                         selectedSize === size
-                          ? "border-purple-600 bg-purple-600 text-white"
-                          : "border-gray-300 text-gray-700 hover:border-purple-600 hover:text-purple-600"
+                          ? "border-blue-600 bg-blue-600 text-white"
+                          : "border-gray-300 text-gray-700 hover:border-blue-600 hover:text-blue-600"
                       }`}
                     >
                       {size}
@@ -275,7 +249,7 @@ function WeddingGownDetails() {
               <div className="space-y-3">
                 <button
                   onClick={handleAddToCart}
-                  className="w-full bg-purple-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-purple-700 transition-colors"
+                  className="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
                 >
                   Add to Cart
                 </button>
@@ -283,7 +257,7 @@ function WeddingGownDetails() {
                 {/* AR Try-On Button - Always show for testing */}
                 <button
                   onClick={() => setShowARTryOn(true)}
-                  className="w-full bg-gradient-to-r from-purple-600 via-pink-500 to-indigo-600 text-white py-3 px-6 rounded-lg font-semibold hover:opacity-90 transition-opacity flex items-center justify-center space-x-2"
+                  className="w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-purple-600 text-white py-3 px-6 rounded-lg font-semibold hover:opacity-90 transition-opacity flex items-center justify-center space-x-2"
                 >
                   <svg
                     className="w-5 h-5"
@@ -305,10 +279,10 @@ function WeddingGownDetails() {
                 </button>
 
                 <button
-                  onClick={() => navigate("/gowns/wedding")}
-                  className="w-full border border-gray-300 text-gray-700 py-3 px-6 rounded-lg font-semibold hover:border-purple-600 hover:text-purple-600 transition-colors"
+                  onClick={() => navigate("/gowns/modern")}
+                  className="w-full border border-gray-300 text-gray-700 py-3 px-6 rounded-lg font-semibold hover:border-blue-600 hover:text-blue-600 transition-colors"
                 >
-                  Back to Wedding Gowns
+                  Back to Modern Gowns
                 </button>
               </div>
             </div>
@@ -319,4 +293,4 @@ function WeddingGownDetails() {
   );
 }
 
-export default WeddingGownDetails;
+export default ModernGownDetails;
