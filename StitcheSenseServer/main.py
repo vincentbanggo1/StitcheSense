@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from app.core.config import settings
 from app.core.database import connect_to_mongo, close_mongo_connection
-from app.api import auth, products, admin, measurements, ar_augmentation
+from app.api import auth, products, admin, measurements, ar_augmentation, content
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -37,6 +37,9 @@ async def shutdown_db_client():
 static_dir = Path("static")
 static_dir.mkdir(exist_ok=True)
 (static_dir / "images" / "products").mkdir(parents=True, exist_ok=True)
+(static_dir / "images" / "content").mkdir(parents=True, exist_ok=True)
+(static_dir / "videos" / "content").mkdir(parents=True, exist_ok=True)
+(static_dir / "documents" / "content").mkdir(parents=True, exist_ok=True)
 
 # Create uploads directory for AR models
 uploads_dir = Path("uploads")
@@ -54,6 +57,7 @@ app.include_router(products.router, prefix="/api/products", tags=["products"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
 app.include_router(measurements.router, prefix="/api/measurements", tags=["measurements"])
 app.include_router(ar_augmentation.router, prefix="/api/ar", tags=["ar-augmentation"])
+app.include_router(content.router, prefix="/api/content", tags=["content-management"])
 
 @app.get("/")
 async def root():

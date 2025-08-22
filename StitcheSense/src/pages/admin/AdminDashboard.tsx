@@ -3,7 +3,7 @@ import { useAuth } from "../../hooks/useAuth";
 import Navigation from "../../components/Navigation";
 import { apiService } from "../../services/api";
 import type { AdminDashboardData } from "../../services/api";
-import { Navigate } from "react-router";
+import { Navigate, Link } from "react-router";
 
 function AdminDashboard() {
   const { user, isAuthenticated } = useAuth();
@@ -200,10 +200,13 @@ function AdminDashboard() {
                   </div>
                 </a>
 
-                <div className="flex items-center p-4 border border-gray-200 rounded-lg bg-gray-50">
+                <Link
+                  to="/admin/content"
+                  className="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors text-left w-full no-underline"
+                >
                   <div className="flex-shrink-0">
                     <svg
-                      className="w-8 h-8 text-gray-400"
+                      className="w-8 h-8 text-blue-600"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -212,17 +215,19 @@ function AdminDashboard() {
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         strokeWidth={2}
-                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
                       />
                     </svg>
                   </div>
                   <div className="ml-4">
-                    <h4 className="text-sm font-medium text-gray-500">
-                      User Management
+                    <h4 className="text-sm font-medium text-gray-900">
+                      Content Manager
                     </h4>
-                    <p className="text-sm text-gray-400">Coming soon</p>
+                    <p className="text-sm text-gray-500">
+                      Manage page content, banners, and assets
+                    </p>
                   </div>
-                </div>
+                </Link>
 
                 <div className="flex items-center p-4 border border-gray-200 rounded-lg bg-gray-50">
                   <div className="flex-shrink-0">

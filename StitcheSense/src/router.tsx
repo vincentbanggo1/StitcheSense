@@ -12,6 +12,7 @@ import ModernGowns from "./pages/gowns/moderngowns/ModernGowns";
 import ModernGownDetails from "./pages/gowns/moderngowns/ModernGownDetails";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProductManager from "./pages/admin/AdminProductManager";
+import ContentManager from "./pages/admin/ContentManager";
 import AIBodyMeasurement from "./pages/AIBodyMeasurement";
 import ARGownFitting from "./pages/ARGownFitting";
 
@@ -68,6 +69,10 @@ export const router = createBrowserRouter([
   {
     path: "/admin/products",
     element: <AdminProductManager />,
+  },
+  {
+    path: "/admin/content",
+    element: <ContentManager />,
   },
   {
     path: "/ai-measurement",

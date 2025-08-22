@@ -68,3 +68,20 @@ async def get_current_user(
         return {"email": email}
     except JWTError:
         raise credentials_exception
+
+async def get_current_admin_user(
+    current_user: dict = Depends(get_current_user)
+) -> dict:
+    """Get current authenticated admin user"""
+    from app.services.user_service import UserService
+    
+    user_service = UserService()
+    user = await user_service.get_user_by_email(current_user["email"])
+    
+    if not user or user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not enough permissions. Admin access required."
+        )
+    
+    return current_user
