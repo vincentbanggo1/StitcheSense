@@ -1,34 +1,18 @@
-import { useState, useEffect } from "react";
 import { useAuth } from "../../hooks/useAuth";
+import { useAdminDashboard } from "../../hooks/queries";
 import Navigation from "../../components/Navigation";
-import { apiService } from "../../services/api";
-import type { AdminDashboardData } from "../../services/api";
 import { Navigate } from "react-router";
 
 function AdminDashboard() {
   const { user, isAuthenticated } = useAuth();
-  const [dashboardData, setDashboardData] = useState<AdminDashboardData | null>(
-    null
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setLoading(true);
-        const data = await apiService.getAdminDashboard();
-        setDashboardData(data);
-      } catch (err) {
-        setError("Failed to load dashboard data");
-        console.error("Dashboard error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchDashboardData();
-  }, []);
+  // Use TanStack Query hook instead of manual state management
+  const {
+    data: dashboardData,
+    isLoading: loading,
+    error,
+    refetch,
+  } = useAdminDashboard();
 
   // Redirect if not admin
   if (!isAuthenticated || user?.role !== "admin") {
@@ -52,7 +36,19 @@ function AdminDashboard() {
         <Navigation />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-            {error}
+            <div className="flex justify-between items-center">
+              <span>
+                {error instanceof Error
+                  ? error.message
+                  : "Failed to load dashboard data"}
+              </span>
+              <button
+                onClick={() => refetch()}
+                className="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700"
+              >
+                Retry
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -65,11 +61,22 @@ function AdminDashboard() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Manage your StitcheSense platform
-          </p>
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">
+              Admin Dashboard
+            </h1>
+            <p className="mt-2 text-sm text-gray-600">
+              Manage your StitcheSense platform
+            </p>
+          </div>
+          <button
+            onClick={() => refetch()}
+            disabled={loading}
+            className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {loading ? "Refreshing..." : "Refresh Data"}
+          </button>
         </div>
 
         {dashboardData && (

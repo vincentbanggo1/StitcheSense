@@ -1,7 +1,13 @@
-import React, { createContext, useState, useEffect } from 'react';
-import type { ReactNode } from 'react';
-import { apiService } from '../services/api';
-import type { User, UserLogin, UserCreate } from '../services/api';
+import React, { createContext, useEffect } from "react";
+import type { ReactNode } from "react";
+import {
+  useCurrentUser,
+  useLogin,
+  useRegister,
+  useLogout,
+  useUpdateProfile,
+} from "../hooks/queries";
+import type { User, UserLogin, UserCreate } from "../services/api";
 
 interface AuthContextType {
   user: User | null;
@@ -22,83 +28,75 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Use TanStack Query hooks
+  const {
+    data: user,
+    isLoading: userLoading,
+    error: userError,
+  } = useCurrentUser();
+  const loginMutation = useLogin();
+  const registerMutation = useRegister();
+  const logoutMutation = useLogout();
+  const updateProfileMutation = useUpdateProfile();
 
-  // Check for stored user and token on app load
+  // Handle auth errors (token expiration, etc.)
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        const storedUser = localStorage.getItem('user');
-        const token = localStorage.getItem('access_token');
-
-        if (storedUser && token) {
-          // Try to validate token by fetching current user
-          const currentUser = await apiService.getCurrentUser();
-          setUser(currentUser);
-        }
-      } catch (error) {
-        // Token is invalid, clear storage
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('user');
-        console.error('Token validation failed:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    initAuth();
-  }, []);
+    if (userError) {
+      // Clear invalid token
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("user");
+    }
+  }, [userError]);
 
   const login = async (credentials: UserLogin) => {
     try {
-      setLoading(true);
-      const response = await apiService.login(credentials);
-      setUser(response.user);
+      await loginMutation.mutateAsync(credentials);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Login failed';
+      const message = error instanceof Error ? error.message : "Login failed";
       throw new Error(message);
-    } finally {
-      setLoading(false);
     }
   };
 
   const register = async (userData: UserCreate) => {
     try {
-      setLoading(true);
-      await apiService.register(userData);
-      
+      await registerMutation.mutateAsync(userData);
+
       // Auto login after registration
       await login({
         email: userData.email,
         password: userData.password,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Registration failed';
+      const message =
+        error instanceof Error ? error.message : "Registration failed";
       throw new Error(message);
-    } finally {
-      setLoading(false);
     }
   };
 
   const logout = () => {
-    apiService.logout();
-    setUser(null);
+    logoutMutation.mutate();
+    // Redirect to login page
+    window.location.href = "/login";
   };
 
   const updateUser = async (userData: Partial<User>) => {
     try {
-      const updatedUser = await apiService.updateProfile(userData);
-      setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
+      await updateProfileMutation.mutateAsync(userData);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Update failed';
+      const message = error instanceof Error ? error.message : "Update failed";
       throw new Error(message);
     }
   };
 
+  const loading =
+    userLoading ||
+    loginMutation.isPending ||
+    registerMutation.isPending ||
+    logoutMutation.isPending ||
+    updateProfileMutation.isPending;
+
   const value: AuthContextType = {
-    user,
+    user: user || null,
     loading,
     login,
     register,
@@ -107,9 +105,5 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isAuthenticated: !!user,
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
