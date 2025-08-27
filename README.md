@@ -66,6 +66,7 @@ StitchSense is a full-stack web application that transforms the traditional gown
    cd StitcheSenseServer
    pip install -r requirements.txt
    python start.py
+   uv run start.py
    ```
 
 4. **Environment Configuration**
