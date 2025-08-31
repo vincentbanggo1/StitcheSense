@@ -2,8 +2,9 @@ import { useParams, useNavigate } from "react-router";
 import { useProducts } from "../../../hooks/useProducts";
 import Navigation from "../../../components/Navigation";
 import { useState } from "react";
-import ARGownTryOn from "../../../components/ARComponents/ARGownTryOn";
 import type { Product } from "../../../services/api";
+import TryOn from "../../../components/ARComponents/ARTryOn";
+import gown from "../../../assets/redgown.png";
 
 function WeddingGownDetails() {
   const { id } = useParams<{ id: string }>();
@@ -98,13 +99,26 @@ function WeddingGownDetails() {
     alert(`${product.name} (Size: ${selectedSize}) added to cart!`);
   };
 
+  const garment = {
+    image: getProductImage(product),
+    anchors: {
+      leftShoulder: [140, 120], // Updated manual anchors as fallback
+      rightShoulder: [360, 122],
+      leftHip: [180, 450],
+      rightHip: [320, 450],
+      hemLeft: [110, 1080],
+      hemRight: [390, 1080],
+    },
+  };
+
   return (
     <div className="wedding-gown-details-page min-h-screen bg-white font-['Tinos']">
       <Navigation />
 
       {/* AR Try-On Modal */}
       {showARTryOn ? (
-        <ARGownTryOn gown={product} onClose={() => setShowARTryOn(false)} />
+        // <ARGownTryOn gown={product} onClose={() => setShowARTryOn(false)} />
+        <TryOn garment={garment} />
       ) : (
         <div className="container mx-auto px-4 py-8">
           {/* Breadcrumb */}
