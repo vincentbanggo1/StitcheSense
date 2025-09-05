@@ -4,7 +4,6 @@ import Navigation from "../../../components/Navigation";
 import { useState } from "react";
 import type { Product } from "../../../services/api";
 import TryOn from "../../../components/ARComponents/ARTryOn";
-import gown from "../../../assets/redgown.png";
 
 function WeddingGownDetails() {
   const { id } = useParams<{ id: string }>();
