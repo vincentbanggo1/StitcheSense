@@ -360,7 +360,6 @@ export class CompositeClothRenderer {
     vertices: [[number, number], [number, number], [number, number]],
     _uvs: [[number, number], [number, number], [number, number]]
   ) {
-    console.log("_uvs", _uvs);
     if (!this.garmentImage) return;
 
     const [v1, v2, v3] = vertices;

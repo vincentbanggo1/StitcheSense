@@ -1,5 +1,6 @@
 // TryOn.tsx
 import { useCallback, useEffect, useRef, useState } from "react";
+import GarmentOverlay3D from "./GarmentOverlay3D";
 import * as tf from "@tensorflow/tfjs";
 import "@tensorflow/tfjs-backend-webgl";
 import * as posedetection from "@tensorflow-models/pose-detection";
@@ -20,7 +21,7 @@ import { type ControlPoint } from "../../utils/thinPlateSpline";
 import { GownMovementSync, type MovementData } from "../../utils/movementSync";
 // Perspective transform available: import { PerspectiveClothRenderer, type PerspectiveQuad } from "../../utils/perspectiveClothRenderer";
 
-const VIDEO_W = 640;
+const VIDEO_W = 680;
 const VIDEO_H = 880;
 
 type Anchors = Record<string, number[]> & {
@@ -40,7 +41,7 @@ export default function TryOn({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [calibrate, setCalibrate] = useState(false);
-  const [debugPose, setDebugPose] = useState(false);
+  const [debugPose, setDebugPose] = useState(true);
   const [showBodyParts, setShowBodyParts] = useState(false);
   const [useDynamicAnchors, setUseDynamicAnchors] = useState(true);
   const [dynamicAnchorsLoading, setDynamicAnchorsLoading] = useState(false);
@@ -53,6 +54,7 @@ export default function TryOn({
   const [enableClothPhysics, setEnableClothPhysics] = useState(true);
   const [enableWindEffect, setEnableWindEffect] = useState(true);
   const [enableMovementSync, setEnableMovementSync] = useState(true); // NEW: Movement synchronization
+  const [useR3FOverlay, setUseR3FOverlay] = useState(false); // Enable R3F overlay by default for testing
   const [currentMovement, setCurrentMovement] = useState<MovementData>({
     type: "static",
     intensity: 0,
@@ -427,10 +429,15 @@ export default function TryOn({
             console.log("Pose shoulders:", { lShoulder, rShoulder });
           }
 
-          // 4) Composite garment with occlusion offscreen
-          if (gimg && gimg.complete && gimg.naturalWidth > 0) {
+          // 4) Composite garment with occlusion offscreen (only if not using R3F overlay)
+          if (
+            !useR3FOverlay &&
+            gimg &&
+            gimg.complete &&
+            gimg.naturalWidth > 0
+          ) {
             console.log(
-              "Drawing garment - Image size:",
+              "Drawing 2D garment - Image size:",
               gimg.naturalWidth,
               "x",
               gimg.naturalHeight
@@ -927,6 +934,7 @@ export default function TryOn({
     useAdvancedCloth,
     enableWindEffect,
     enableMovementSync,
+    useR3FOverlay,
   ]);
 
   useEffect(() => {
@@ -1242,6 +1250,7 @@ export default function TryOn({
       if (e.key.toLowerCase() === "p") setEnableClothPhysics((v) => !v);
       if (e.key.toLowerCase() === "w") setEnableWindEffect((v) => !v);
       if (e.key.toLowerCase() === "y") setEnableMovementSync((v) => !v);
+      if (e.key.toLowerCase() === "g") setUseR3FOverlay((v) => !v);
       if (e.key.toLowerCase() === "r") {
         // Cycle through render modes including perspective
         setClothRenderMode((prev) => {
@@ -1387,7 +1396,7 @@ export default function TryOn({
           height={VIDEO_H}
           style={{ borderRadius: 12, width: VIDEO_W, height: VIDEO_H }}
         />
-        {useAdvancedCloth && (
+        {useAdvancedCloth && !useR3FOverlay && (
           <canvas
             ref={clothCanvasRef}
             width={VIDEO_W}
@@ -1401,6 +1410,17 @@ export default function TryOn({
               left: 0,
               pointerEvents: "none",
             }}
+          />
+        )}
+        {useR3FOverlay && (
+          <GarmentOverlay3D
+            enabled={true}
+            width={VIDEO_W}
+            height={VIDEO_H}
+            garmentImage={garmentImgRef.current}
+            transform={currentMatrixRef.current}
+            movement={currentMovement}
+            garmentType="emerald"
           />
         )}
       </div>
@@ -1428,6 +1448,7 @@ export default function TryOn({
               </p>
             )}
             <p>Render Mode: {clothRenderMode} (press 'r').</p>
+            <p>R3F Overlay: {useR3FOverlay ? "on" : "off"} (press 'g').</p>
             <p>
               {dynamicAnchorsLoading
                 ? "Detecting anchors..."
